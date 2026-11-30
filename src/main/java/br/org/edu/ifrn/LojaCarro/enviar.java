@@ -22,10 +22,10 @@ public class enviar {
         enviarMensagem(json);
     }
 
-    private static final String HOST = "18.230.215.8";
+    private static final String HOST = "localhost";
     private static final int PORTA = 5672;
-    private static final String USUARIO = "aluno";
-    private static final String SENHA = "12345";
+    private static final String USUARIO = "guest";
+    private static final String SENHA = "guest";
     private static final String FILA = "dupla_maria_lucas";
 
     public static void enviarMensagem(String json) {

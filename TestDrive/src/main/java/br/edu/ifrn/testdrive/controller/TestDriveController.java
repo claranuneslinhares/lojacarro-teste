@@ -1,16 +1,19 @@
 package br.edu.ifrn.testdrive.controller;
 
-import br.edu.ifrn.testdrive.dto.TestDriveDTO;
-import br.edu.ifrn.testdrive.model.TestDrive;
+import br.edu.ifrn.testdrive.dto.*;
 import br.edu.ifrn.testdrive.services.TestDriveService;
-
+import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.*;
 import java.util.List;
 
 @RestController
 @RequestMapping("/testdrive")
-@CrossOrigin("*")
 public class TestDriveController {
 
     private final TestDriveService service;
@@ -19,36 +22,68 @@ public class TestDriveController {
         this.service = service;
     }
 
+    @GetMapping("/disponiveis")
+    public List<LocalDateTime> disponiveis(
+            @RequestParam Long carroId,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate data
+    ) {
+        return service.disponiveis(carroId, data);
+    }
+
     @PostMapping
-    public TestDrive cadastrar(@RequestBody TestDriveDTO dto) {
-        return service.cadastrar(dto);
+    @ResponseStatus(HttpStatus.CREATED)
+    public TestDriveResponse cadastrar(
+            @Valid @RequestBody TestDriveDTO pedido,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return service.cadastrar(
+                pedido,
+                Long.valueOf(jwt.getSubject())
+        );
     }
 
-    @GetMapping
-    public List<TestDrive> listarTodos() {
-        return service.listarTodos();
+    @GetMapping("/meus")
+    public List<TestDriveResponse> meus(
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return service.meus(Long.valueOf(jwt.getSubject()));
     }
 
-    @GetMapping("/{id}")
-    public TestDrive buscarPorId(@PathVariable Long id) {
-        return service.buscarPorId(id);
-    }
-
-    @PutMapping("/{id}")
-    public TestDrive atualizar(
-            @PathVariable Long id,
-            @RequestBody TestDriveDTO dto) {
-
-        return service.atualizar(id, dto);
+    @GetMapping("/gestao")
+    public List<TestDriveResponse> todos(
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate data,
+            @RequestParam(required = false) Long carroId
+    ) {
+        return service.todos(data, carroId);
     }
 
     @PatchMapping("/{id}/cancelar")
-    public TestDrive cancelar(@PathVariable Long id) {
-        return service.cancelar(id);
+    public TestDriveResponse cancelar(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        boolean gerente =
+                "GERENTE".equals(jwt.getClaimAsString("papel"));
+
+        return service.cancelar(
+                id,
+                Long.valueOf(jwt.getSubject()),
+                gerente
+        );
     }
 
-    @DeleteMapping("/{id}")
-    public void excluir(@PathVariable Long id) {
-        service.excluir(id);
+    @PatchMapping("/{id}/realizar")
+    public TestDriveResponse realizar(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return service.realizar(
+                id,
+                Long.valueOf(jwt.getSubject())
+        );
     }
 }

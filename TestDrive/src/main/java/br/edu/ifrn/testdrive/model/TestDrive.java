@@ -4,75 +4,94 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "test_drive")
+@Table(
+        name = "test_drive",
+        indexes = @Index(
+                name = "idx_testdrive_horario",
+                columnList = "carro_id,status,data_hora"
+        )
+)
 public class TestDrive {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private Long carroId;
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "carro_id", nullable = false)
+    private CarroAgenda carro;
 
-    @Column(nullable = false)
-    private Long usuarioId;
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private ClienteAgenda cliente;
 
     @Column(nullable = false)
     private LocalDateTime dataHora;
 
+    private LocalDateTime criadoEm;
+
+    @Column(length = 500)
     private String observacoes;
 
     @Column(nullable = false)
     private String status;
 
-    public TestDrive() {
+    protected TestDrive() {
+    }
+
+    public TestDrive(
+            CarroAgenda carro,
+            ClienteAgenda cliente,
+            LocalDateTime dataHora,
+            String observacoes,
+            LocalDateTime criadoEm
+    ) {
+        this.carro = carro;
+        this.cliente = cliente;
+        this.dataHora = dataHora;
+        this.observacoes = observacoes;
+        this.criadoEm = criadoEm;
+        this.status = "CONFIRMADO";
+    }
+
+    public void cancelar() {
+        status = "CANCELADO";
+    }
+
+    public void realizar() {
+        status = "REALIZADO";
+    }
+
+    public boolean ativo() {
+        return "CONFIRMADO".equals(status)
+                || "AGENDADO".equals(status);
     }
 
     public Long getId() {
         return id;
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    public CarroAgenda getCarro() {
+        return carro;
     }
 
-    public Long getCarroId() {
-        return carroId;
-    }
-
-    public void setCarroId(Long carroId) {
-        this.carroId = carroId;
-    }
-
-    public Long getUsuarioId() {
-        return usuarioId;
-    }
-
-    public void setUsuarioId(Long usuarioId) {
-        this.usuarioId = usuarioId;
+    public ClienteAgenda getCliente() {
+        return cliente;
     }
 
     public LocalDateTime getDataHora() {
         return dataHora;
     }
 
-    public void setDataHora(LocalDateTime dataHora) {
-        this.dataHora = dataHora;
+    public LocalDateTime getCriadoEm() {
+        return criadoEm;
     }
 
     public String getObservacoes() {
         return observacoes;
     }
 
-    public void setObservacoes(String observacoes) {
-        this.observacoes = observacoes;
-    }
-
     public String getStatus() {
         return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
     }
 }
