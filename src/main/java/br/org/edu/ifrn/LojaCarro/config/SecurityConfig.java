@@ -25,6 +25,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.crypto.spec.SecretKeySpec;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 
@@ -34,8 +35,11 @@ public class SecurityConfig {
     @Bean
     JwtDecoder jwtDecoder(@Value("${app.jwt.secret}") String segredo) {
         byte[] chave = Base64.getDecoder().decode(segredo);
+
         if (chave.length != 32) {
-            throw new IllegalArgumentException("A chave JWT deve conter 32 bytes em Base64.");
+            throw new IllegalArgumentException(
+                    "A chave JWT deve conter 32 bytes em Base64."
+            );
         }
 
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(
@@ -46,15 +50,20 @@ public class SecurityConfig {
 
         OAuth2TokenValidator<Jwt> claimsObrigatorias = jwt -> {
             try {
-                if (jwt.getExpiresAt() != null && Long.parseLong(jwt.getSubject()) > 0) {
+                if (jwt.getExpiresAt() != null
+                        && Long.parseLong(jwt.getSubject()) > 0) {
                     return OAuth2TokenValidatorResult.success();
                 }
             } catch (NumberFormatException erro) {
-                // O emissor deve usar o ID numérico do usuário como sub.
+                // O sub deve conter o ID numérico do usuário.
             }
 
             return OAuth2TokenValidatorResult.failure(
-                    new OAuth2Error("invalid_token", "JWT sem ID ou expiração válida.", null)
+                    new OAuth2Error(
+                            "invalid_token",
+                            "JWT sem ID ou expiração válida.",
+                            null
+                    )
             );
         };
 
@@ -69,48 +78,91 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            @Qualifier("corsConfigurationSource") CorsConfigurationSource corsSource
+            @Qualifier("corsConfigurationSource")
+            CorsConfigurationSource corsSource
     ) throws Exception {
-        JwtGrantedAuthoritiesConverter papeis = new JwtGrantedAuthoritiesConverter();
+        JwtGrantedAuthoritiesConverter papeis =
+                new JwtGrantedAuthoritiesConverter();
+
         papeis.setAuthoritiesClaimName("papel");
         papeis.setAuthorityPrefix("ROLE_");
 
-        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        JwtAuthenticationConverter converter =
+                new JwtAuthenticationConverter();
+
         converter.setJwtGrantedAuthoritiesConverter(papeis);
 
         return http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsSource))
                 .sessionManagement(session ->
-                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                        session.sessionCreationPolicy(
+                                SessionCreationPolicy.STATELESS
+                        ))
                 .authorizeHttpRequests(auth -> auth
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/carro/gestao", "/carro/gestao/**")
-                        .hasAnyRole("GERENTE", "VENDEDOR")
-                        .requestMatchers(HttpMethod.GET,
-                                "/carro/listarCarros", "/carro/{id}", "/carro/{id}/foto")
+                        .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/carro/gestao",
+                                "/carro/gestao/**"
+                        )
+                        .hasAnyRole("GERENTE", "VENDEDOR")
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/carro/listarCarros",
+                                "/carro/{id}",
+                                "/carro/{id}/foto"
+                        )
+                        .permitAll()
+
                         .requestMatchers(HttpMethod.POST, "/carro/salvar")
                         .hasAnyRole("GERENTE", "VENDEDOR")
+
                         .requestMatchers(HttpMethod.PUT, "/carro/{id}")
                         .hasAnyRole("GERENTE", "VENDEDOR")
+
                         .requestMatchers(HttpMethod.DELETE, "/carro/{id}")
                         .hasRole("GERENTE")
+
                         .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(oauth ->
-                        oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
+                        oauth.jwt(jwt ->
+                                jwt.jwtAuthenticationConverter(converter)))
                 .build();
     }
 
     @Bean
-    CorsConfigurationSource corsConfigurationSource() {
+    CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.allowed-origins:http://localhost:4200,http://127.0.0.1:4200}")
+            String origens
+    ) {
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOrigins(List.of("http://localhost:4200"));
-        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
 
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        cors.setAllowedOrigins(
+                Arrays.stream(origens.split(","))
+                        .map(String::trim)
+                        .filter(valor -> !valor.isEmpty())
+                        .toList()
+        );
+
+        cors.setAllowCredentials(false);
+        cors.setMaxAge(3600L);
+
+        cors.setAllowedMethods(
+                List.of("GET", "POST", "PUT", "DELETE", "OPTIONS")
+        );
+
+        cors.setAllowedHeaders(
+                List.of("Authorization", "Content-Type")
+        );
+
+        UrlBasedCorsConfigurationSource source =
+                new UrlBasedCorsConfigurationSource();
+
         source.registerCorsConfiguration("/**", cors);
         return source;
     }
